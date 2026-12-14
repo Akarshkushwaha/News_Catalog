@@ -215,17 +215,28 @@ def split_page(lines, ocr=False):
     return articles
 
 
-def read_document(path, split=True):
+def read_document(path, split=True, on_page=None):
     """Read a PDF or image. Returns (articles, info).
+
+    on_page: optional callback(done, total) called after each page is read, for a progress bar.
 
     articles: list of {"title", "text", "page"} with at least MIN_WORDS words each (when split=True).
     info: {"pages", "ocr_pages", "skipped"} where skipped counts short pieces left out.
     """
     ext = os.path.splitext(path)[1].lower()
     if ext in PDF_EXT:
-        pages = list(_pdf_pages(path))
+        import pymupdf
+        with pymupdf.open(path) as doc:
+            total = doc.page_count
+        pages = []
+        for page in _pdf_pages(path):
+            pages.append(page)
+            if on_page:
+                on_page(len(pages), total)
     elif ext in IMAGE_EXT:
         pages = [(_ocr_lines(_read_image(path)), True)]
+        if on_page:
+            on_page(1, 1)
     else:
         raise ValueError(f"Unsupported file type: {ext}")
     info = {"pages": len(pages), "ocr_pages": sum(ocr for _, ocr in pages), "skipped": 0}

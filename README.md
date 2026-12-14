@@ -7,12 +7,14 @@ For a full project summary (data, methods, results, open items) see [CONTEXT.md]
 ## What it does
 - Gives each article a category, a confidence score and the words that drove the decision.
 - Below 50% confidence the article is marked **Uncertain** instead of being guessed.
-- Web app (Gradio) with three uses: classify a pasted article, classify an uploaded `.txt` or `.csv` file, and browse or search the catalog (SQLite).
+- Web app (Gradio) with three uses: classify a pasted article, classify an uploaded file, and browse or search the catalog (SQLite).
+- Uploads can be `.txt`, `.csv`, a **newspaper PDF** or a **photo of a newspaper page**. A page is split into its separate articles and each one is classified (see [Newspaper PDFs and photos](#newspaper-pdfs-and-photos)).
 
 ## Folder structure
 ```
 app.py                   Gradio web app
 src/newscatalog.py       preprocessing, predict(), catalog (SQLite) functions
+src/page_reader.py       reads newspaper PDFs and photos (OCR) and splits a page into articles
 src/train.py             trains and saves the app model; --rebuild re-classifies the catalog
 src/collect_indian.py    collects Indian articles from newspaper RSS feeds
 src/prepare_abp.py       cleans the English_*_shc_ldc_lpc.csv files (Indian news)
@@ -23,17 +25,18 @@ notebooks/               01 EDA & cleaning | 02 classical models | 03 neural mod
 models/                  best_classical.joblib (app model), nb_scratch.joblib, best_neural_TextCNN_800.keras
 results/                 metrics CSVs and figures/
 dissertation/            report sources; build.py makes the PDF
-demo/demo_upload.csv     sample file for testing the upload feature
+demo/                    sample uploads: demo_upload.csv, demo_newspaper.pdf / _scan.pdf / .png (make_demo_page.py)
 data/                    datasets (not in the repository, see below)
 catalog/news.db          SQLite catalog (not in the repository, see below)
 ```
 
 ## Setup
-Python 3.11. Create a virtual environment and install the packages:
+Python 3.11 or 3.12. Create a virtual environment and install the packages:
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install gradio pandas numpy scikit-learn joblib nltk ftfy requests beautifulsoup4
+.venv\Scripts\python -m pip install -r requirements.txt
 ```
+`scikit-learn` is pinned to 1.9.1, the version the saved model was trained with.
 The notebooks also need `wordcloud`, `seaborn`, `matplotlib`, `tensorflow` and `jupyter`. The NLTK WordNet data is downloaded automatically on first run.
 
 ## Run the web app
@@ -47,6 +50,19 @@ To let other people open it, set one of these before running:
 
 If port 7860 is busy, stop the old process:
 `Get-NetTCPConnection -LocalPort 7860 | % { Stop-Process -Id $_.OwningProcess -Force }`
+
+## Newspaper PDFs and photos
+The Upload tab accepts a newspaper PDF or a photo of a page (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tif`).
+
+1. **Reading the text.** A PDF's own text is read directly. A scanned PDF page (no text layer) and a photo are read with OCR ([RapidOCR](https://github.com/RapidAI/RapidOCR), runs locally, no separate install). OCR output is repaired: missing spaces between words are restored and a tilted photo is straightened.
+2. **Finding the articles.** Lines set in much larger type than the body text are taken as headlines. Each body line is given to the nearest headline above it that covers it horizontally, and columns are read left to right. Pieces under 40 words (mastheads, captions, adverts) are skipped.
+3. **Classifying.** Each article is classified like any other, and the results table lists its headline, section and confidence.
+
+Choose **One article** instead when the file holds a single story; a whole front page read as one article mixes topics and usually comes out Uncertain.
+
+Try it with the files in `demo/`: `demo_newspaper.pdf` (text PDF), `demo_newspaper_scan.pdf` (scan) and `demo_newspaper.png` (photo). All three give the same five articles, each in the right section.
+
+**Limits:** an article continued on another page is read as two pieces; a blurred, dark or strongly angled photo reads poorly; only English text is supported.
 
 ## The model
 - **Features:** TF-IDF on single words and word pairs (up to 50,000 features, sub-linear term frequency). The headline is repeated 4 times before the body, because the headline carries most of the topic.

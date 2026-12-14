@@ -8,7 +8,7 @@ One-file summary of the whole project: what it does, the data, the models, the r
 
 - **Categories:** Politics, Sports, Technology, Business, Education, Entertainment, Health, Other.
 - **Output per article:** the category, a confidence score and the words that drove the decision. Below 50% confidence the article is marked **Uncertain** instead of being guessed.
-- **Interface:** a Gradio web app. It classifies a pasted article, an uploaded file (CSV, TXT or PDF) and lets you browse and search the stored catalog (SQLite).
+- **Interface:** a Gradio web app. It classifies a pasted article, an uploaded file (CSV, TXT, a newspaper PDF or a photo of a page; a page is split into its articles, scans and photos are read with OCR) and lets you browse and search the stored catalog (SQLite).
 - **Goal added later:** classify **Indian** news well, because the original data is mostly non-Indian.
 
 **Team (B.Tech CSE, Batch 2023-27, MJPRU Bareilly):** Divyanshu Rajput (240089020054), Akarsh Kushwaha (240089020045), Manish Kumar (240089020064), Divyanshu Tiwari (240089020055). **Supervisor:** Dr. Brajesh Kumar.
@@ -18,6 +18,7 @@ One-file summary of the whole project: what it does, the data, the models, the r
 ```
 app.py                   Gradio web app
 src/newscatalog.py       preprocessing, predict(), catalog (SQLite) functions
+src/page_reader.py       reads newspaper PDFs and photos (OCR), splits a page into articles
 src/train.py             trains and saves the deployed model, can rebuild the catalog
 src/collect_indian.py    collects Indian articles from newspaper RSS feeds
 src/prepare_abp.py       cleans the user's English_*_shc_ldc_lpc.csv files
@@ -29,7 +30,7 @@ models/                  best_classical.joblib (deployed), nb_scratch.joblib, be
 results/                 metrics CSVs and figures/
 catalog/news.db          SQLite catalog (not in the repository, ~150 MB)
 dissertation/            report sources, build.py (PDF), make_docx.py (Word), make_figures.py
-demo/demo_upload.csv     sample file for testing the upload feature
+demo/                    sample uploads: demo_upload.csv and a sample newspaper page as PDF, scan and photo
 ```
 
 ## 3. Data

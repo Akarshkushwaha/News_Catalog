@@ -21,6 +21,8 @@ src/prepare_abp.py       cleans the English_*_shc_ldc_lpc.csv files (Indian news
 src/prepare_inshorts.py  prepares the Inshorts dataset (Indian news)
 src/prepare_toi.py       prepares Times of India headlines and Indian financial news
 src/fix_labels.py        corrects noisy labels in the Indian files
+src/build_mnds.py        rebuilds the MN-DS train/val/test splits without the notebooks
+collect_daily.bat        one collection run with a log, for a daily scheduled task
 notebooks/               01 EDA & cleaning | 02 classical models | 03 neural models | 04 catalog
 models/                  best_classical.joblib (app model), nb_scratch.joblib, best_neural_TextCNN_800.keras
 results/                 metrics CSVs and figures/
@@ -126,8 +128,9 @@ A new model is saved only if it is more accurate on the Indian test set **and** 
 The `data/` folder, the 150 MB catalog database and the `English_*_shc_ldc_lpc.csv` files are left out (GitHub's 100 MB file limit, and the articles belong to their publishers). Re-create them:
 
 1. **MN-DS:** put `mnds_train.jsonl` (Petukhova & Fachada, 2023, CC-BY 4.0, DOI 10.5281/zenodo.7394850, Hugging Face mirror `textminr/mn-ds`) and `news_article.csv` in `data/raw/`. Run the notebooks in order; they write `data/processed/`.
+   To get only the training splits, without `news_article.csv` (it just fills the catalog), run `.venv\Scripts\python src\build_mnds.py`. It repeats notebook 1's MN-DS steps and gives the same 3,982 / 853 / 854 split.
 2. **Indian news** (optional but needed for the Indian results):
-   - `.venv\Scripts\python src\collect_indian.py` collects RSS articles into `data/raw/indian_news.csv`. Run it on several days to grow the set.
+   - `.venv\Scripts\python src\collect_indian.py` collects RSS articles into `data/raw/indian_news.csv`. A feed only lists its latest stories, so run it on many days to grow the set; `collect_daily.bat` does one run and logs it to `data/raw/collect_log.txt`, ready for Windows Task Scheduler.
    - Download the Indian financial news and Times of India headline datasets into `data/raw/` (see the top of `src/prepare_toi.py`), then run `src\prepare_toi.py`.
    - Put the `English_*_shc_ldc_lpc.csv` files in the project folder and run `src\prepare_abp.py`.
    - Optional: download Inshorts (see `src/prepare_inshorts.py`) and run it.

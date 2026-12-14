@@ -57,6 +57,8 @@ h4 { font-size: 11.955pt; line-height: 23.908pt; }
 .fig img { display: block; margin: 0 auto; }
 .cap { font-size: 11.955pt; line-height: 15.5pt; text-align: center; margin-top: 9pt; padding: 0 20pt; }
 .tbl .cap { margin: 0 0 7pt; }
+.srcnote { font-size: 9.96pt; line-height: 12.5pt; text-align: center; margin-top: 3pt; padding: 0 20pt; font-style: italic; }
+.tbl .srcnote { margin-top: 5pt; }
 table { border-collapse: collapse; margin: 0 auto; font-size: 10.95pt; line-height: 14pt; }
 table th, table td { padding: 3.2pt 7pt; vertical-align: top; }
 table thead th { border-top: 1pt solid #000; border-bottom: 0.6pt solid #000; font-weight: bold; }
@@ -81,7 +83,7 @@ table.grid td, table.grid th { border: 0.5pt solid #000; }
 .members div { text-align: center; line-height: 17pt; }
 
 /* ---------------- contents and lists */
-.toc { font-size: 11.955pt; line-height: 14.5pt; display: flex; align-items: baseline; }
+.toc { font-size: 11.955pt; line-height: 14.5pt; display: flex; align-items: baseline; box-sizing: border-box; }
 .toc .tn { flex: none; }
 .toc .tt2 { flex: 0 1 auto; min-width: 0; }
 .toc .dots { flex: 1 1 0; min-width: 12pt; overflow: hidden; white-space: nowrap; margin: 0 4pt; letter-spacing: 3.2pt; text-align: right; direction: rtl; }
@@ -92,7 +94,7 @@ table.grid td, table.grid th { border: 0.5pt solid #000; }
 .toc.sec { padding-left: 17pt; }
 .toc.sec .tn { width: 26pt; }
 .toc.sub { padding-left: 43pt; }
-.toc.sub .tn { width: 34pt; }
+.toc.sub .tn { width: 40pt; }
 .toc.ch .tn { width: 17pt; }
 .toc.lst { padding-left: 17pt; }
 .toc.lst .tn { width: 26pt; }
@@ -224,12 +226,14 @@ table.grid td, table.grid th { border: 0.5pt solid #000; }
       const cap = el.getAttribute('data-cap');
       const w = parseFloat(el.getAttribute('data-w') || '0.9');
       el.innerHTML = `<img src="${el.getAttribute('data-src')}" style="width:${(453.544 * w).toFixed(1)}pt">` +
-        `<div class="cap">Figure ${n}: ${cap}</div>`;
+        `<div class="cap">Figure ${n}: ${cap}</div>` +
+        (el.dataset.from ? `<div class="srcnote">Source: ${el.dataset.from}</div>` : '');
       lists.fig.push({ el, num: n, title: el.getAttribute('data-short') || cap });
     } else if (el.classList.contains('tbl')) {
       nt++; const n = `${ch}.${nt}`; if (el.id) ids[el.id] = n;
       const cap = el.getAttribute('data-cap');
       el.insertAdjacentHTML('afterbegin', `<div class="cap">Table ${n}: ${cap}</div>`);
+      if (el.dataset.from) el.insertAdjacentHTML('beforeend', `<div class="srcnote">Source: ${el.dataset.from}</div>`);
       lists.tbl.push({ el, num: n, title: el.getAttribute('data-short') || cap });
     } else if (k === 'eq') {
       ne++; const n = `${ch}.${ne}`; if (el.id) ids[el.id] = n;

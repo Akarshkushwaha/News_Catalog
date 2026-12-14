@@ -8,7 +8,7 @@ One-file summary of the whole project: what it does, the data, the models, the r
 
 - **Categories:** Politics, Sports, Technology, Business, Education, Entertainment, Health, Other.
 - **Output per article:** the category, a confidence score and the words that drove the decision. Below 50% confidence the article is marked **Uncertain** instead of being guessed.
-- **Interface:** a Gradio web app. It classifies a pasted article, an uploaded file (CSV, TXT or PDF) and lets you browse and search the stored catalog (SQLite).
+- **Interface:** a Gradio web app. It classifies a pasted article, an uploaded file (CSV or TXT) and lets you browse and search the stored catalog (SQLite).
 - **Goal added later:** classify **Indian** news well, because the original data is mostly non-Indian.
 
 **Team (B.Tech CSE, Batch 2023-27, MJPRU Bareilly):** Divyanshu Rajput (240089020054), Akarsh Kushwaha (240089020045), Manish Kumar (240089020064), Divyanshu Tiwari (240089020055). **Supervisor:** Dr. Brajesh Kumar.
@@ -28,7 +28,7 @@ notebooks/               01 data/EDA/cleaning, 02 classical models, 03 neural mo
 models/                  best_classical.joblib (deployed), nb_scratch.joblib, best_neural_TextCNN_800.keras
 results/                 metrics CSVs and figures/
 catalog/news.db          SQLite catalog (not in the repository, ~150 MB)
-dissertation/            report sources, build.py (PDF), make_docx.py (Word), make_figures.py
+dissertation/            report sources, build.py (PDF), make_assets.py
 demo/demo_upload.csv     sample file for testing the upload feature
 ```
 
@@ -119,20 +119,19 @@ If port 7860 is busy, stop the old process:
 Rebuild the report from `dissertation/`:
 ```powershell
 ..\.venv\Scripts\python build.py        # PDF
-..\.venv\Scripts\python make_docx.py    # Word
 ```
 
 ## 9. Dissertation
 
 - 71 pages, same format as the MJPRU sample: Computer Modern font, six chapters, bibliography.
 - Every figure and table has a "Source:" line.
-- Chapter 3.11 and 4.11 describe the Indian-news work.
-- Built from HTML by `build.py` (Chrome headless to PDF) and by `make_docx.py` (Word).
-- `make_figures.py` redraws the charts in the report font without touching data or models.
+- Built from HTML by `build.py` (Chrome headless to PDF).
+- `make_docx.py` (Word export) and `make_figures.py` (redraws the charts in the report font) are not in the repository yet.
 
 ## 10. Known limitations and open items
 
 - **The data is not in the repository** (GitHub's 100 MB limit; the articles belong to their publishers). `README.md` explains how to re-create it.
+- **The Indian-news chapters (3.11 and 4.11) are not in the repository's report sources.** `content_1_3.html` and `content_4_6.html` still describe the MN-DS-only model and list Indian news as future work. Commit them or write them, then update the report's numbers to the deployed model.
 - **App screenshots** in Chapter 5 still show the older model. Retake them.
 - **The HOD name and the date** on the certificate are blank.
 - **The deployed model trades some MN-DS accuracy for Indian accuracy** (83.4% against 85.2%).

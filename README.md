@@ -1,63 +1,134 @@
 # News Catalog Using NLP
 
-Classifies news articles into Politics, Sports, Technology, Business, Education, Entertainment, Health or Other, and stores them in a searchable catalog.
+Classifies English news articles into **Politics, Sports, Technology, Business, Education, Entertainment, Health or Other**, explains each decision, and stores the articles in a searchable catalog. The model is tuned to work well on **Indian** news as well as on the international MN-DS dataset.
+
+For a full project summary (data, methods, results, open items) see [CONTEXT.md](CONTEXT.md).
+
+## What it does
+- Gives each article a category, a confidence score and the words that drove the decision.
+- Below 50% confidence the article is marked **Uncertain** instead of being guessed.
+- Web app (Gradio) with three uses: classify a pasted article, classify an uploaded `.txt` or `.csv` file, and browse or search the catalog (SQLite).
 
 ## Folder structure
 ```
-data/raw/          original datasets (MN-DS, news_article.csv)
-data/processed/    cleaned train/val/test splits, news_article_clean.csv, news_article_categorized.csv
-notebooks/         01 EDA & cleaning | 02 classical models | 03 neural models | 04 catalog
-models/            best_classical.joblib (Linear SVM), nb_scratch.joblib, best_neural_TextCNN_800.keras
-catalog/news.db    SQLite catalog
-results/           metrics CSVs and figures/ (all graphs)
-src/newscatalog.py preprocessing, predict(), catalog functions
-app.py             Gradio web app
+app.py                   Gradio web app
+src/newscatalog.py       preprocessing, predict(), catalog (SQLite) functions
+src/train.py             trains and saves the app model; --rebuild re-classifies the catalog
+src/collect_indian.py    collects Indian articles from newspaper RSS feeds
+src/prepare_abp.py       cleans the English_*_shc_ldc_lpc.csv files (Indian news)
+src/prepare_inshorts.py  prepares the Inshorts dataset (Indian news)
+src/prepare_toi.py       prepares Times of India headlines and Indian financial news
+src/fix_labels.py        corrects noisy labels in the Indian files
+notebooks/               01 EDA & cleaning | 02 classical models | 03 neural models | 04 catalog
+models/                  best_classical.joblib (app model), nb_scratch.joblib, best_neural_TextCNN_800.keras
+results/                 metrics CSVs and figures/
+dissertation/            report sources; build.py makes the PDF
+demo/demo_upload.csv     sample file for testing the upload feature
+data/                    datasets (not in the repository, see below)
+catalog/news.db          SQLite catalog (not in the repository, see below)
 ```
+
+## Setup
+Python 3.11. Create a virtual environment and install the packages:
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install gradio pandas numpy scikit-learn joblib nltk ftfy requests beautifulsoup4
+```
+The notebooks also need `wordcloud`, `seaborn`, `matplotlib`, `tensorflow` and `jupyter`. The NLTK WordNet data is downloaded automatically on first run.
 
 ## Run the web app
 ```powershell
 .venv\Scripts\python app.py
 ```
-Then open http://127.0.0.1:7860
+Then open http://127.0.0.1:7860. The trained model is included, so the app works without any data; the catalog starts empty until it is rebuilt (see below).
 
 To let other people open it, set one of these before running:
-`$env:NEWSCATALOG_HOST='0.0.0.0'` (devices on the same network) or `$env:NEWSCATALOG_SHARE='1'` (temporary public link).
-`NEWSCATALOG_PORT` changes the port.
+`$env:NEWSCATALOG_HOST='0.0.0.0'` (devices on the same network) or `$env:NEWSCATALOG_SHARE='1'` (temporary public link). `NEWSCATALOG_PORT` changes the port.
+
+If port 7860 is busy, stop the old process:
+`Get-NetTCPConnection -LocalPort 7860 | % { Stop-Process -Id $_.OwningProcess -Force }`
+
+## The model
+- **Features:** TF-IDF on single words and word pairs (up to 50,000 features, sub-linear term frequency). The headline is repeated 4 times before the body, because the headline carries most of the topic.
+- **Classifier:** Linear SVM (C = 3, balanced class weights), calibrated with 5-fold `CalibratedClassifierCV` so it outputs probabilities.
+- **Training data:** 28,532 articles. MN-DS plus Indian news, each source weighted by how reliable its labels are (see [Indian news](#indian-news)).
+
+## Results
+
+### MN-DS test set (854 articles)
+| Model | Accuracy | Macro-F1 |
+|---|---|---|
+| **App model: Linear SVM + Indian data (`src/train.py`)** | **83.4%** | **0.833** |
+| Linear SVM, headline x4, MN-DS only (earlier app model) | 85.2% | 0.857 |
+| Linear SVM (TF-IDF, notebook 2) | 83.3% | 0.833 |
+| Logistic Regression | 81.3% | 0.816 |
+| TextCNN (800 tokens) | 80.7% | 0.810 |
+| BiLSTM (400 tokens) | 74.0% | 0.739 |
+| Naive Bayes (from scratch) | 73.4% | 0.739 |
+
+### Indian test set (1,227 articles)
+Real newspaper articles held out from training. Their labels come from the newspaper section and are never corrected.
+
+| Model | Accuracy |
+|---|---|
+| Earlier app model (MN-DS only) | 78.3% |
+| **App model (with Indian data)** | **88.1%** |
+
+Per-class F1 on the Indian test set: Sports 0.989, Entertainment 0.955, Education 0.914, Business 0.887, Politics 0.869, Technology 0.819, Other 0.818, Health 0.811.
+
+Adding Indian data raised Indian accuracy by about 10 points and cost about 1.8 points on MN-DS.
+
+### How accuracy is measured
+- MN-DS is split 70/15/15 (3,982 train, 853 validation, 854 test) **after** duplicates and near-duplicates are removed, so no copy of a test article is in the training data. Validation is used for tuning; the test set is used once, at the end.
+- The Indian test set is chosen by a hash of each article's URL, so it stays the same on every run.
+- With the Uncertain label, accuracy on the confident 94% of MN-DS test articles is 87.7%.
+- Bias checks: a model that sees only the source or only the article length does no better than always guessing the largest class.
+
+## Indian news
+The MN-DS data is mostly British and American, so the first model did poorly on Indian news. Indian data was added from these sources:
+
+| Source | Script | Weight in the app model |
+|---|---|---|
+| Newspaper RSS articles (The Hindu, Indian Express, Hindustan Times, Mint, News18, Times of India), labelled by section | `collect_indian.py` | 1.0 (1,227 held out as the Indian test set) |
+| `English_*_shc_ldc_lpc.csv` files (Indian news, noisy labels) | `prepare_abp.py`, then `fix_labels.py` | 0.3 |
+| Indian Financial News (Hugging Face `kdave/Indian_Financial_News`) | `prepare_toi.py` | 0.3 |
+| Inshorts (Hugging Face `shivam9980/Inshorts-english`) | `prepare_inshorts.py`, then `fix_labels.py` | 0 (tried; lowered accuracy) |
+| Times of India headlines (Harvard Dataverse, CC0) | `prepare_toi.py` | 0 (tried; lowered accuracy) |
+
+`fix_labels.py` corrects noisy labels using two independent opinions: the saved model, and a cross-validated model trained on the same file. A label is changed only when both agree and the saved model is at least 70% sure. Rows where they disagree are dropped. Every change is logged in `results/label_fixes.csv`.
+
+## Retrain the app model
+```powershell
+.venv\Scripts\python src\train.py                       # train, evaluate, save only if better
+.venv\Scripts\python src\train.py --rebuild             # same, then re-classify every catalog article
+.venv\Scripts\python src\train.py --w ins=0.1 toi=0.1   # change source weights (0 = not used)
+.venv\Scripts\python src\train.py --force               # save even if not better
+```
+A new model is saved only if it is more accurate on the Indian test set **and** loses at most 3 points on the MN-DS test set. The previous model is backed up next to it in `models/`.
+
+## Data is not in this repository
+The `data/` folder, the 150 MB catalog database and the `English_*_shc_ldc_lpc.csv` files are left out (GitHub's 100 MB file limit, and the articles belong to their publishers). Re-create them:
+
+1. **MN-DS:** put `mnds_train.jsonl` (Petukhova & Fachada, 2023, CC-BY 4.0, DOI 10.5281/zenodo.7394850, Hugging Face mirror `textminr/mn-ds`) and `news_article.csv` in `data/raw/`. Run the notebooks in order; they write `data/processed/`.
+2. **Indian news** (optional but needed for the Indian results):
+   - `.venv\Scripts\python src\collect_indian.py` collects RSS articles into `data/raw/indian_news.csv`. Run it on several days to grow the set.
+   - Download the Indian financial news and Times of India headline datasets into `data/raw/` (see the top of `src/prepare_toi.py`), then run `src\prepare_toi.py`.
+   - Put the `English_*_shc_ldc_lpc.csv` files in the project folder and run `src\prepare_abp.py`.
+   - Optional: download Inshorts (see `src/prepare_inshorts.py`) and run it.
+   - Run `src\fix_labels.py` to correct the labels of the ABP and Inshorts files.
+3. `.venv\Scripts\python src\train.py --rebuild` trains the model and fills the catalog.
 
 ## Re-run a notebook
 ```powershell
 .venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace notebooks\04_catalog.ipynb
 ```
-Notebooks 1–3 were run with the system Python (needs: pandas, scikit-learn, nltk, ftfy, wordcloud, seaborn, tensorflow).
 
-## Results (MN-DS test set, 854 articles)
-| Model | Accuracy | Macro-F1 |
-|---|---|---|
-| **Linear SVM, headline x4, train+val (app model, `src/train.py`)** | **85.2%** | **0.857** |
-| Linear SVM (TF-IDF, notebook 2) | 83.3% | 0.833 |
-| Logistic Regression | 81.3% | 0.816 |
-| TextCNN (800 tokens) | 80.7% | 0.810 |
-| Naive Bayes (from scratch) | 73.4% | 0.739 |
-| BiLSTM (400 tokens) | 74.0% | 0.739 |
-
-The app model repeats the headline 4 times before the body (headlines carry most of the topic signal) and is trained on train + val. Headline weight and C were picked by 5-fold cross-validation on train + val (84.6% CV); the test set was used once, at the end. When the model is under 50% confident the article is marked Uncertain: that holds back 5.6% of test articles and raises accuracy on the rest to 87.7%.
-
-## Retrain the app model
+## Build the dissertation
 ```powershell
-.venv\Scripts\python src\train.py --rebuild
+cd dissertation
+..\.venv\Scripts\python build.py
 ```
-Trains, scores on the test set, saves only if better (the old model is backed up next to it), and with `--rebuild` re-classifies every article in the catalog.
+Builds `News_Catalog_Dissertation.pdf` from the HTML sources (uses headless Chrome).
 
-Dataset: MN-DS (Petukhova & Fachada, 2023, CC-BY 4.0, DOI 10.5281/zenodo.7394850), via the Hugging Face mirror `textminr/mn-ds`.
-
-## Data is not in this repository
-The `data/` folder, the 150 MB catalog database and the three `English_*_shc_ldc_lpc.csv` files are left out (GitHub's 100 MB file limit, and the articles belong to their publishers). Re-create them:
-
-1. Put MN-DS (`mnds_train.jsonl`) and `news_article.csv` in `data/raw/` and run the notebooks in `notebooks/` (they write `data/processed/`).
-2. Indian news, optional but recommended:
-   - `python src/collect_indian.py` collects real articles from newspaper RSS feeds (`data/raw/indian_news.csv`).
-   - Download the Indian financial news and Times of India headline datasets (see `src/prepare_toi.py`) and run it.
-   - Put the `English_*_shc_ldc_lpc.csv` files in the project folder and run `python src/prepare_abp.py`, then `python src/fix_labels.py`.
-3. `python src/train.py --rebuild` trains the model and rebuilds the catalog.
-
-The trained model (`models/best_classical.joblib`) is included, so `python app.py` works without any data (the catalog starts empty).
+## Team
+B.Tech CSE, Batch 2023-27, MJPRU Bareilly: Divyanshu Rajput, Akarsh Kushwaha, Manish Kumar, Divyanshu Tiwari. Supervisor: Dr. Brajesh Kumar.

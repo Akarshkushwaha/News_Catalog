@@ -29,7 +29,7 @@ notebooks/               01 data/EDA/cleaning, 02 classical models, 03 neural mo
 models/                  best_classical.joblib (deployed), nb_scratch.joblib, best_neural_TextCNN_800.keras
 results/                 metrics CSVs and figures/
 catalog/news.db          SQLite catalog (not in the repository, ~150 MB)
-dissertation/            report sources, build.py (PDF), make_assets.py
+dissertation/            report sources, build.py (PDF), make_docx.py (Word), make_figures.py
 demo/                    sample uploads: demo_upload.csv and a sample newspaper page as PDF, scan and photo
 ```
 
@@ -120,19 +120,20 @@ If port 7860 is busy, stop the old process:
 Rebuild the report from `dissertation/`:
 ```powershell
 ..\.venv\Scripts\python build.py        # PDF
+..\.venv\Scripts\python make_docx.py    # Word
 ```
 
 ## 9. Dissertation
 
 - 71 pages, same format as the MJPRU sample: Computer Modern font, six chapters, bibliography.
 - Every figure and table has a "Source:" line.
-- Built from HTML by `build.py` (Chrome headless to PDF).
-- `make_docx.py` (Word export) and `make_figures.py` (redraws the charts in the report font) are not in the repository yet.
+- Chapter 3.11 and 4.11 describe the Indian-news work.
+- Built from HTML by `build.py` (Chrome headless to PDF) and by `make_docx.py` (Word).
+- `make_figures.py` redraws the charts in the report font without touching data or models.
 
 ## 10. Known limitations and open items
 
 - **The data is not in the repository** (GitHub's 100 MB limit; the articles belong to their publishers). `README.md` explains how to re-create it.
-- **The Indian-news chapters (3.11 and 4.11) are not in the repository's report sources.** `content_1_3.html` and `content_4_6.html` still describe the MN-DS-only model and list Indian news as future work. Commit them or write them, then update the report's numbers to the deployed model.
 - **App screenshots** in Chapter 5 still show the older model. Retake them.
 - **The HOD name and the date** on the certificate are blank.
 - **The deployed model trades some MN-DS accuracy for Indian accuracy** (83.4% against 85.2%).

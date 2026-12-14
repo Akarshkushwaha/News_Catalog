@@ -24,7 +24,7 @@ src/fix_labels.py        corrects noisy labels in the Indian files
 notebooks/               01 EDA & cleaning | 02 classical models | 03 neural models | 04 catalog
 models/                  best_classical.joblib (app model), nb_scratch.joblib, best_neural_TextCNN_800.keras
 results/                 metrics CSVs and figures/
-dissertation/            report sources; build.py makes the PDF
+dissertation/            report sources; build.py (PDF), make_docx.py (Word), make_figures.py (charts)
 demo/                    sample uploads: demo_upload.csv, demo_newspaper.pdf / _scan.pdf / .png (make_demo_page.py)
 data/                    datasets (not in the repository, see below)
 catalog/news.db          SQLite catalog (not in the repository, see below)
@@ -142,9 +142,10 @@ The `data/` folder, the 150 MB catalog database and the `English_*_shc_ldc_lpc.c
 ## Build the dissertation
 ```powershell
 cd dissertation
-..\.venv\Scripts\python build.py
+..\.venv\Scripts\python build.py        # PDF (uses headless Chrome)
+..\.venv\Scripts\python make_docx.py    # Word
 ```
-Builds `News_Catalog_Dissertation.pdf` from the HTML sources (uses headless Chrome).
+`make_figures.py` redraws the report's charts in the report font without touching data or models.
 
 ## Team
 B.Tech CSE, Batch 2023-27, MJPRU Bareilly: Divyanshu Rajput, Akarsh Kushwaha, Manish Kumar, Divyanshu Tiwari. Supervisor: Dr. Brajesh Kumar.

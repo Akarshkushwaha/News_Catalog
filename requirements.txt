@@ -1,0 +1,16 @@
+# Web app and scripts. Install with: .venv\Scripts\python -m pip install -r requirements.txt
+# scikit-learn must match the version the saved model was trained with.
+scikit-learn==1.9.1
+gradio>=6.0
+pandas>=2.2
+numpy>=2.0
+joblib>=1.4
+nltk>=3.9
+ftfy>=6.2
+requests>=2.32
+beautifulsoup4>=4.12
+# reading newspaper PDFs and photos (src/page_reader.py)
+pymupdf>=1.25
+rapidocr-onnxruntime>=1.4
+opencv-python>=4.10
+wordninja>=2.0

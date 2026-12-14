@@ -18,6 +18,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
 import newscatalog as nc  # noqa: E402
+import page_reader as pr  # noqa: E402
 
 nc.load_model()
 
@@ -85,34 +86,51 @@ def classify_text(title, text, save):
     return _result_html(r, note, nc.explain(text, title or "", r["top_guess"], k=8))
 
 
-def _read_upload(path):
+SPLIT, WHOLE = "Newspaper page: find each article", "One article"
+
+
+def _read_upload(path, layout=SPLIT):
+    """Returns (DataFrame with title/text[/page], error, note)."""
     low = path.lower()
-    if low.endswith(".txt"):
+    if low.endswith(pr.SUPPORTED):
+        try:
+            arts, info = pr.read_document(path, split=layout != WHOLE)
+        except Exception as e:  # damaged PDF, unreadable image
+            return None, f"Could not read that file ({_esc(e)}).", ""
+        note = f"{info['pages']} page(s) read"
+        if info["ocr_pages"]:
+            note += f", {info['ocr_pages']} with OCR (text recognised from the image)"
+        if info["skipped"]:
+            note += f"; {info['skipped']} short piece(s) skipped (captions, adverts, page headers)"
+        if not arts:
+            return None, ("No article text found. If this is a photo, try a sharper, straighter picture with good light; "
+                          "if the page holds a single story, choose <b>One article</b>."), ""
+        return pd.DataFrame(arts)[["title", "text", "page"]], None, note + "."
         with open(path, encoding="utf-8", errors="replace") as f:
             body = f.read()
         lines = [ln for ln in body.strip().splitlines() if ln.strip()]
-        return pd.DataFrame({"title": [lines[0][:200] if lines else ""], "text": [body]}), None
+        return pd.DataFrame({"title": [lines[0][:200] if lines else ""], "text": [body]}), None, ""
     if low.endswith(".csv"):
         try:
             df = pd.read_csv(path, encoding="utf-8")
         except UnicodeDecodeError:
             df = pd.read_csv(path, encoding="latin-1")
         except Exception as e:  # malformed CSV
-            return None, f"Could not read that CSV ({e})."
+            return None, f"Could not read that CSV ({e}).", ""
         df.columns = [str(c).strip().lower() for c in df.columns]
         if "text" not in df.columns:
-            return None, "The CSV needs a column named <code>text</code> (and optionally <code>title</code>)."
+            return None, "The CSV needs a column named <code>text</code> (and optionally <code>title</code>).", ""
         if "title" not in df.columns:
             df["title"] = ""
-        return df[["title", "text"]], None
-    return None, "Only .txt and .csv files are supported."
+        return df[["title", "text"]], None, ""
+    return None, "Supported files: .txt, .csv, .pdf and images (.png, .jpg, .jpeg, .webp, .bmp, .tif).", ""
 
 
-def classify_file(file, save):
+def classify_file(file, layout, save):
     if file is None:
         return None, "<p class='warn'>Choose a file first.</p>", None
     path = file if isinstance(file, str) else file.name
-    df, err = _read_upload(path)
+    df, err, read_note = _read_upload(path, layout)
     if err:
         return None, f"<p class='warn'>{err}</p>", None
     df["title"] = df["title"].fillna("").astype(str)
@@ -122,7 +140,8 @@ def classify_file(file, save):
         return None, "<p class='warn'>No article text found in that file.</p>", None
     pred = nc.predict_many(df["text"].tolist(), df["title"].tolist())
     out = pd.DataFrame({
-        "Title": df["title"],
+        **({"Page": df["page"]} if "page" in df and df["page"].nunique() > 1 else {}),
+        "Title": df["title"].where(df["title"].str.strip() != "", "(no headline found)"),
         "Section": pred["category"],
         "Confidence": (pred["confidence"] * 100).round(0).astype(int).astype(str) + "%",
         "Opening": df["text"].str.slice(0, 140) + "…",
@@ -130,8 +149,10 @@ def classify_file(file, save):
     counts = pred["category"].value_counts()
     summary = ", ".join(f"{n} {c}" for c, n in counts.items())
     msg = f"<p class='note'><b>{len(out)}</b> article(s) read: {_esc(summary)}."
+    if read_note:
+        msg += f" {_esc(read_note)}"
     if save:
-        n = nc.add_articles(df, source="User Upload")
+        n = nc.add_articles(df[["title", "text"]], source="User Upload")
         msg += f" {n} new to the catalog."
     msg += "</p>"
     out_path = os.path.join(nc.BASE, "results", "upload_predictions.csv")
@@ -286,16 +307,20 @@ with gr.Blocks(title="News Catalog") as demo:
 
     with gr.Tab("Upload"):
         gr.HTML("<p class='help'>A <b>.txt</b> file is read as one article, with its first line as the headline. "
-                "A <b>.csv</b> needs a <code>text</code> column; a <code>title</code> column is optional.</p>")
+                "A <b>.csv</b> needs a <code>text</code> column; a <code>title</code> column is optional. "
+                "A newspaper <b>PDF</b> or a <b>photo</b> of a page (.jpg, .png ...) is split into its articles using the "
+                "headlines, and each one is classified. Scanned pages and photos are read with OCR, which takes a few "
+                "seconds a page; a sharp, straight photo in good light reads best.</p>")
         with gr.Row():
-            f_in = gr.File(label="File", file_types=[".txt", ".csv"], scale=3)
+            f_in = gr.File(label="File", file_types=[".txt", ".csv", *pr.SUPPORTED], scale=3)
             with gr.Column(scale=1):
+                f_layout = gr.Radio([SPLIT, WHOLE], value=SPLIT, label="PDF or photo holds")
                 f_save = gr.Checkbox(label="Add to catalog", value=True)
                 f_btn = gr.Button("Classify file", variant="primary")
         f_msg = gr.HTML()
         f_table = gr.Dataframe(wrap=True, interactive=False)
         f_dl = gr.File(label="Results as CSV")
-        f_btn.click(classify_file, [f_in, f_save], [f_table, f_msg, f_dl])
+        f_btn.click(classify_file, [f_in, f_layout, f_save], [f_table, f_msg, f_dl])
 
     with gr.Tab("Catalog"):
         with gr.Row():

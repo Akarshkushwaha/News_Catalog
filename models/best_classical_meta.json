@@ -12,10 +12,10 @@
   ],
   "title_weight": 4,
   "metrics": {
-    "test_accuracy": 0.8337,
-    "test_macro_f1": 0.8333,
+    "test_accuracy": 0.8138,
+    "test_macro_f1": 0.8107,
     "test_size": 854,
-    "train_size": 28532,
-    "trained_at": "2026-12-08T15:42:20"
+    "train_size": 15316,
+    "trained_at": "2026-12-15T02:01:47"
   }
 }

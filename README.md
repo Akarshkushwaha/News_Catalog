@@ -17,6 +17,7 @@ src/newscatalog.py       preprocessing, predict(), catalog (SQLite) functions
 src/page_reader.py       reads newspaper PDFs and photos (OCR) and splits a page into articles
 src/train.py             trains and saves the app model; --rebuild re-classifies the catalog
 src/collect_indian.py    collects Indian articles from newspaper RSS feeds
+src/collect_archive.py   collects older Indian articles from newspaper sitemaps
 src/prepare_abp.py       cleans the English_*_shc_ldc_lpc.csv files (Indian news)
 src/prepare_inshorts.py  prepares the Inshorts dataset (Indian news)
 src/prepare_toi.py       prepares Times of India headlines and Indian financial news
@@ -69,14 +70,28 @@ Try it with the files in `demo/`: `demo_newspaper.pdf` (text PDF), `demo_newspap
 ## The model
 - **Features:** TF-IDF on single words and word pairs (up to 50,000 features, sub-linear term frequency). The headline is repeated 4 times before the body, because the headline carries most of the topic.
 - **Classifier:** Linear SVM (C = 3, balanced class weights), calibrated with 5-fold `CalibratedClassifierCV` so it outputs probabilities.
-- **Training data:** 28,532 articles. MN-DS plus Indian news, each source weighted by how reliable its labels are (see [Indian news](#indian-news)).
+- **Training data:** 15,316 articles: MN-DS train + val (4,835), 6,618 Indian newspaper articles and 3,863 Indian financial news articles, each source weighted by how reliable its labels are (see [Indian news](#indian-news)).
 
 ## Results
 
-### MN-DS test set (854 articles)
+### Current app model (retrained 15 December 2026)
+Trained by `src/train.py` on MN-DS, 8,784 Indian articles collected from RSS feeds and sitemaps (2,166 held out for testing) and Indian financial news.
+
+| Test set | Previous app model | Current app model |
+|---|---|---|
+| Indian test set (2,166 articles) | 83.6% | **88.1%** |
+| MN-DS test set (854 articles) | 83.1% | **81.4%** (macro-F1 0.811) |
+
+Per-class F1 on the Indian test set: Sports 0.980, Entertainment 0.941, Education 0.912, Business 0.897, Health 0.878, Politics 0.868, Technology 0.832, Other 0.741.
+
+The Indian test set is articles from clearly labelled newspaper sections, like the training data, so it flatters the model. On a full e-paper, court, state and national stories (sections too mixed to label automatically) are often marked Uncertain.
+
+The numbers below are the ones reported in the dissertation, for the model trained on 8 December 2026 (28,532 articles, including the team's ABP-style files). That Indian test set (1,227 articles) is different from the one above, so the two Indian scores cannot be compared.
+
+### Dissertation model: MN-DS test set (854 articles)
 | Model | Accuracy | Macro-F1 |
 |---|---|---|
-| **App model: Linear SVM + Indian data (`src/train.py`)** | **83.4%** | **0.833** |
+| **Linear SVM + Indian data (app model until 15 Dec)** | **83.4%** | **0.833** |
 | Linear SVM, headline x4, MN-DS only (earlier app model) | 85.2% | 0.857 |
 | Linear SVM (TF-IDF, notebook 2) | 83.3% | 0.833 |
 | Logistic Regression | 81.3% | 0.816 |
@@ -84,13 +99,13 @@ Try it with the files in `demo/`: `demo_newspaper.pdf` (text PDF), `demo_newspap
 | BiLSTM (400 tokens) | 74.0% | 0.739 |
 | Naive Bayes (from scratch) | 73.4% | 0.739 |
 
-### Indian test set (1,227 articles)
+### Dissertation model: Indian test set (1,227 articles)
 Real newspaper articles held out from training. Their labels come from the newspaper section and are never corrected.
 
 | Model | Accuracy |
 |---|---|
 | Earlier app model (MN-DS only) | 78.3% |
-| **App model (with Indian data)** | **88.1%** |
+| **App model until 15 Dec (with Indian data)** | **88.1%** |
 
 Per-class F1 on the Indian test set: Sports 0.989, Entertainment 0.955, Education 0.914, Business 0.887, Politics 0.869, Technology 0.819, Other 0.818, Health 0.811.
 
@@ -107,7 +122,8 @@ The MN-DS data is mostly British and American, so the first model did poorly on 
 
 | Source | Script | Weight in the app model |
 |---|---|---|
-| Newspaper RSS articles (The Hindu, Indian Express, Hindustan Times, Mint, News18, Times of India), labelled by section | `collect_indian.py` | 1.0 (1,227 held out as the Indian test set) |
+| Newspaper RSS articles (The Hindu, Indian Express, Hindustan Times, Mint, News18, Times of India), labelled by section | `collect_indian.py` | 1.0 (a quarter held out as the Indian test set) |
+| Older articles from newspaper sitemaps (Hindustan Times, Indian Express, The Hindu, Times of India), labelled by the section in the address | `collect_archive.py` | 1.0 (same file and test split as RSS) |
 | `English_*_shc_ldc_lpc.csv` files (Indian news, noisy labels) | `prepare_abp.py`, then `fix_labels.py` | 0.3 |
 | Indian Financial News (Hugging Face `kdave/Indian_Financial_News`) | `prepare_toi.py` | 0.3 |
 | Inshorts (Hugging Face `shivam9980/Inshorts-english`) | `prepare_inshorts.py`, then `fix_labels.py` | 0 (tried; lowered accuracy) |
@@ -131,6 +147,7 @@ The `data/` folder, the 150 MB catalog database and the `English_*_shc_ldc_lpc.c
    To get only the training splits, without `news_article.csv` (it just fills the catalog), run `.venv\Scripts\python src\build_mnds.py`. It repeats notebook 1's MN-DS steps and gives the same 3,982 / 853 / 854 split.
 2. **Indian news** (optional but needed for the Indian results):
    - `.venv\Scripts\python src\collect_indian.py` collects RSS articles into `data/raw/indian_news.csv`. A feed only lists its latest stories, so run it on many days to grow the set; `collect_daily.bat` does one run and logs it to `data/raw/collect_log.txt`, ready for Windows Task Scheduler.
+   - `.venv\Scripts\python src\collect_archive.py` adds older articles from the newspapers' sitemaps (up to 200 per section per site, from the last 12 months; about an hour).
    - Download the Indian financial news and Times of India headline datasets into `data/raw/` (see the top of `src/prepare_toi.py`), then run `src\prepare_toi.py`.
    - Put the `English_*_shc_ldc_lpc.csv` files in the project folder and run `src\prepare_abp.py`.
    - Optional: download Inshorts (see `src/prepare_inshorts.py`) and run it.

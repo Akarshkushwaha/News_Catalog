@@ -115,7 +115,11 @@ def feed_items(url: str, session: requests.Session):
 def article_text(url: str, session: requests.Session) -> str:
     r = session.get(url, timeout=20)
     r.raise_for_status()
-    soup = BeautifulSoup(r.text, "html.parser")
+    return body_from_soup(BeautifulSoup(r.text, "html.parser"))
+
+
+def body_from_soup(soup) -> str:
+    """Article body from a parsed page: the JSON-LD articleBody if present, else the <article>'s paragraphs."""
     for s in soup.find_all("script", type="application/ld+json"):  # most news sites publish the body here
         try:
             data = json.loads(s.string or "")

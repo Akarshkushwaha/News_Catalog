@@ -10,6 +10,51 @@ For a full project summary (data, methods, results, open items) see [CONTEXT.md]
 - Web app (Gradio) with three uses: classify a pasted article, classify an uploaded file, and browse or search the catalog (SQLite).
 - Uploads can be `.txt`, `.csv`, a **newspaper PDF** or a **photo of a newspaper page**. A page is split into its separate articles and each one is classified (see [Newspaper PDFs and photos](#newspaper-pdfs-and-photos)).
 
+## Architecture
+A full illustrated guide to the system, written in simple language, is in [docs/Architecture_Explained.pdf](docs/Architecture_Explained.pdf) (23 pages). It covers the data, cleaning, TF-IDF, the Linear SVM, how accuracy is measured, the models we tried and dropped, and the app. A few of its diagrams are below.
+
+### The whole system
+The project has two halves: the model is built once from labelled articles (top), then the web app loads the saved model and uses it on whatever the user gives it (bottom). Both halves run the same pre-processing code.
+
+![System architecture](docs/architecture/01_architecture.png)
+
+### Data and cleaning
+| Where the data comes from | How MN-DS is cleaned |
+|---|---|
+| ![Data sources](docs/architecture/02_data_sources.png) | ![Cleaning funnel](docs/architecture/03_cleaning_funnel.png) |
+
+The 5,689 cleaned MN-DS articles are split 70 / 15 / 15. The test set is used once, at the end:
+
+![Train, validation and test split](docs/architecture/04_split.png)
+
+### From text to numbers
+Pre-processing on a real headline (actual output of `preprocess()`), and a small worked TF-IDF example:
+
+| Pre-processing | TF-IDF |
+|---|---|
+| ![Pre-processing](docs/architecture/05_preprocessing.png) | ![TF-IDF example](docs/architecture/06_tfidf_example.png) |
+
+### The model
+A Linear SVM finds the dividing line with the widest margin between categories. With 8 categories it trains one line per category (one-vs-rest), and calibration turns the scores into probabilities. Below 50% the answer is Uncertain.
+
+| Linear SVM | One-vs-rest on a real article |
+|---|---|
+| ![Linear SVM margin](docs/architecture/07_linear_svm.png) | ![One-vs-rest probabilities](docs/architecture/08_one_vs_rest.png) |
+
+### Results
+Six models were compared on the same 854 MN-DS test articles. Linear SVM was the most accurate and also one of the fastest to train.
+
+| Model comparison | Confusion matrix of the final model |
+|---|---|
+| ![Model comparison](docs/architecture/10_model_comparison.png) | ![Confusion matrix](docs/architecture/09_confusion_matrix.png) |
+
+The confusion matrix is from a re-run of the final model (84.7%; the reported run scored 85.2%, the difference coming from random folds inside calibration). Adding Indian data:
+
+![Indian adaptation](docs/architecture/12_indian_adaptation.png)
+
+### Reading a newspaper page
+![Newspaper PDF and photo reader](docs/architecture/11_newspaper_reader.png)
+
 ## Folder structure
 ```
 app.py                   Gradio web app
@@ -29,6 +74,7 @@ models/                  best_classical.joblib (app model), nb_scratch.joblib, b
 results/                 metrics CSVs and figures/
 dissertation/            report sources; build.py (PDF), make_docx.py (Word), make_figures.py (charts)
 demo/                    sample uploads: demo_upload.csv, demo_newspaper.pdf / _scan.pdf / .png (make_demo_page.py)
+docs/                    Architecture_Explained.pdf (illustrated guide) and architecture/ diagrams
 data/                    datasets (not in the repository, see below)
 catalog/news.db          SQLite catalog (not in the repository, see below)
 ```

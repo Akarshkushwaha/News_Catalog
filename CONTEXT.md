@@ -21,6 +21,7 @@ src/newscatalog.py       preprocessing, predict(), catalog (SQLite) functions
 src/page_reader.py       reads newspaper PDFs and photos (OCR), splits a page into articles
 src/train.py             trains and saves the deployed model, can rebuild the catalog
 src/collect_indian.py    collects Indian articles from newspaper RSS feeds
+src/collect_archive.py   collects older Indian articles from newspaper sitemaps
 src/prepare_abp.py       cleans the user's English_*_shc_ldc_lpc.csv files
 src/prepare_inshorts.py  prepares the Inshorts dataset
 src/prepare_toi.py       Times of India headlines + Indian financial news
@@ -74,6 +75,7 @@ Result: the ABP train file had 271 rows relabelled and 4,215 dropped; Inshorts h
 - **Classifier:** Linear SVM (C = 3, class weights balanced) inside `CalibratedClassifierCV` (5-fold) so it outputs probabilities. Trained with per-source sample weights.
 - **Uncertain threshold:** 0.5.
 - **Saved model:** trained on 28,532 articles (`--w toi=0 ins=0 abp=0.3 fin=0.3`). Older models are backed up in `models/`.
+- **Retrained 15 Dec 2026 (current app model):** 15,316 articles: MN-DS, 8,784 Indian articles from RSS feeds and sitemaps (`collect_archive.py`; 2,166 held out) and financial news; no ABP data. Indian test 88.1% (previous model 83.6% on the same set), MN-DS 81.4%. The report's numbers are for the 8 Dec model.
 - **Save rule in `train.py`:** the model is saved only if Indian accuracy improves and MN-DS accuracy drops by at most 3 points.
 
 ## 6. How accuracy is measured
@@ -136,7 +138,8 @@ Rebuild the report from `dissertation/`:
 - **The data is not in the repository** (GitHub's 100 MB limit; the articles belong to their publishers). `README.md` explains how to re-create it.
 - **App screenshots** in Chapter 5 still show the older model. Retake them.
 - **The HOD name and the date** on the certificate are blank.
-- **The deployed model trades some MN-DS accuracy for Indian accuracy** (83.4% against 85.2%).
+- **The deployed model trades some MN-DS accuracy for Indian accuracy** (83.4% against 85.2%; the 15 Dec model 81.4%).
+- **National, court and state news** (sections too mixed to label from the address) is missing from the training data, so on a full e-paper many such stories come out Uncertain. Hand-labelled examples would fix this.
 - **Re-running notebook 2** gives Linear SVM 0.831 against the reported 0.833, so a few chart titles differ from the table by about 0.001.
 - Health and Technology are the weakest Indian classes (F1 about 0.81-0.82).
 - **Future work:** a pre-trained transformer (BERT), more Indian labelled data, Hindi news.

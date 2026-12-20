@@ -13,3 +13,8 @@ English_*_shc_ldc_lpc.csv
 catalog/*.db
 models/*.backup-*
 dissertation/dissertation.html
+
+# personal / not code: kept locally only
+dissertation/
+CONTEXT.md
+results/upload_predictions.csv

@@ -2,8 +2,6 @@
 
 Classifies English news articles into **Politics, Sports, Technology, Business, Education, Entertainment, Health or Other**, explains each decision, and stores the articles in a searchable catalog. The model is tuned to work well on **Indian** news as well as on the international MN-DS dataset.
 
-For a full project summary (data, methods, results, open items) see [CONTEXT.md](CONTEXT.md).
-
 ## What it does
 - Gives each article a category, a confidence score and the words that drove the decision.
 - Below 50% confidence the article is marked **Uncertain** instead of being guessed.
@@ -31,7 +29,6 @@ collect_daily.bat        one collection run with a log, for a daily scheduled ta
 notebooks/               01 EDA & cleaning | 02 classical models | 03 neural models | 04 catalog
 models/                  best_classical.joblib (app model), nb_scratch.joblib, best_neural_TextCNN_800.keras
 results/                 metrics CSVs and figures/
-dissertation/            report sources; build.py (PDF), make_docx.py (Word), make_figures.py (charts)
 demo/                    sample uploads: demo_upload.csv, demo_newspaper.pdf / _scan.pdf / .png (make_demo_page.py)
 data/                    datasets (not in the repository, see below)
 catalog/news.db          SQLite catalog (not in the repository, see below)
@@ -90,9 +87,9 @@ Per-class F1 on the Indian test set: Sports 0.980, Entertainment 0.941, Educatio
 
 The Indian test set is articles from clearly labelled newspaper sections, like the training data, so it flatters the model. On a full e-paper, court, state and national stories (sections too mixed to label automatically) are often marked Uncertain.
 
-The numbers below are the ones reported in the dissertation, for the model trained on 8 December 2026 (28,532 articles, including the team's ABP-style files). That Indian test set (1,227 articles) is different from the one above, so the two Indian scores cannot be compared.
+The numbers below are for an earlier model, for the model trained on 8 December 2026 (28,532 articles, including the team's ABP-style files). That Indian test set (1,227 articles) is different from the one above, so the two Indian scores cannot be compared.
 
-### Dissertation model: MN-DS test set (854 articles)
+### Earlier model (8 Dec): MN-DS test set (854 articles)
 | Model | Accuracy | Macro-F1 |
 |---|---|---|
 | **Linear SVM + Indian data (app model until 15 Dec)** | **83.4%** | **0.833** |
@@ -103,7 +100,7 @@ The numbers below are the ones reported in the dissertation, for the model train
 | BiLSTM (400 tokens) | 74.0% | 0.739 |
 | Naive Bayes (from scratch) | 73.4% | 0.739 |
 
-### Dissertation model: Indian test set (1,227 articles)
+### Earlier model (8 Dec): Indian test set (1,227 articles)
 Real newspaper articles held out from training. Their labels come from the newspaper section and are never corrected.
 
 | Model | Accuracy |
@@ -162,14 +159,6 @@ The `data/` folder, the 150 MB catalog database and the `English_*_shc_ldc_lpc.c
 ```powershell
 .venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace notebooks\04_catalog.ipynb
 ```
-
-## Build the dissertation
-```powershell
-cd dissertation
-..\.venv\Scripts\python build.py        # PDF (uses headless Chrome)
-..\.venv\Scripts\python make_docx.py    # Word
-```
-`make_figures.py` redraws the report's charts in the report font without touching data or models.
 
 ## Team
 B.Tech CSE, Batch 2023-27, MJPRU Bareilly: Divyanshu Rajput, Akarsh Kushwaha, Manish Kumar, Divyanshu Tiwari. Supervisor: Dr. Brajesh Kumar.

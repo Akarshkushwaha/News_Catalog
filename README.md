@@ -1,16 +1,39 @@
 # News Catalog Using NLP
 
-Classifies English news articles into **Politics, Sports, Technology, Business, Education, Entertainment, Health or Other**, explains each decision, and stores the articles in a searchable catalog. The model is tuned to work well on **Indian** news as well as on the international MN-DS dataset.
+An NLP system that reads English news, including a **whole newspaper page as a PDF or a photo**, and files every article into **Politics, Sports, Technology, Business, Education, Entertainment, Health or Other**. Each answer comes with a confidence score and the words that decided it, and the articles go into a searchable catalog. The model is adapted to **Indian news**.
+
+**Python · scikit-learn · TF-IDF + Linear SVM · NLTK · Gradio · SQLite · PyMuPDF · RapidOCR (OCR)**
+
+| | |
+|---|---|
+| Accuracy on 2,166 held-out Indian articles | **88.1%** |
+| Accuracy on the MN-DS test set (current model) | **81.4%** |
+| Training data | **15,316** articles (MN-DS + Indian newspapers collected by our own scrapers) |
+| A real 20-page e-paper | split into **128** articles and classified in about **1.5 s** |
 
 ## What it does
-- Gives each article a category, a confidence score and the words that drove the decision.
-- Below 50% confidence the article is marked **Uncertain** instead of being guessed.
-- Web app (Gradio) with three uses: classify a pasted article, classify an uploaded file, and browse or search the catalog (SQLite).
-- Uploads can be `.txt`, `.csv`, a **newspaper PDF** or a **photo of a newspaper page**. A page is split into its separate articles and each one is classified (see [Newspaper PDFs and photos](#newspaper-pdfs-and-photos)).
+- **Classify an article:** section, confidence, all 8 probabilities, and the top words behind the decision.
+- **Refuse to guess:** below 50% confidence the article is marked **Uncertain**.
+- **Read newspapers:** upload a newspaper PDF, a scan or a photo. The page is read (OCR for images), cut into its separate stories, and each story is classified.
+- **Batch upload:** `.txt` or `.csv` files, with results downloadable as CSV.
+- **Catalog:** saved articles in SQLite, searchable by section, source or keyword, with an overview dashboard.
+- **Self-updating data:** scrapers collect Indian news from RSS feeds and sitemaps, labelled by newspaper section; retraining keeps a new model only if it beats the old one.
 
 ## Architecture
 
-The illustrated architecture guide and diagrams are kept in a separate repo: [interview_prep/News_Catalog](https://github.com/Akarshkushwaha/interview_prep/tree/main/News_Catalog).
+![How News Catalog works](docs/overview.png)
+
+The app has three jobs: **read** the input (PDF text layer, or OCR for scans and photos), **cut** a newspaper page into stories, and **classify** each story. Only the last step is machine learning.
+
+### Cutting a newspaper page into stories
+![How a page is cut into stories](docs/reader.png)
+
+A rule-based layout algorithm (`src/page_reader.py`) uses each line's font size and position. A line at least 1.35x the body text size is a headline; each body line belongs to the nearest headline above it in the same column, so a story ends where the next headline starts. Pieces under 40 words (captions, adverts, page numbers) are skipped.
+
+### The classifier
+![Inside the classifier](docs/model.png)
+
+The headline is repeated 4 times and joined to the body, cleaned and lemmatised, turned into TF-IDF features (1-2 word terms, 50,000 max), and scored by a Linear SVM (C = 3, balanced class weights). Platt calibration turns the scores into probabilities. The explanation words are each word's TF-IDF value times the SVM weight for the chosen section.
 
 ## Folder structure
 ```
@@ -29,6 +52,7 @@ collect_daily.bat        one collection run with a log, for a daily scheduled ta
 notebooks/               01 EDA & cleaning | 02 classical models | 03 neural models | 04 catalog
 models/                  best_classical.joblib (app model), nb_scratch.joblib, best_neural_TextCNN_800.keras
 results/                 metrics CSVs and figures/
+docs/                    architecture diagrams used in this README
 demo/                    sample uploads: demo_upload.csv, demo_newspaper.pdf / _scan.pdf / .png (make_demo_page.py)
 data/                    datasets (not in the repository, see below)
 catalog/news.db          SQLite catalog (not in the repository, see below)
